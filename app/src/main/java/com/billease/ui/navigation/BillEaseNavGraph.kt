@@ -1,0 +1,171 @@
+package com.billease.ui.navigation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.billease.invoice.InvoiceShareHelper
+import com.billease.ui.screens.bill.BillHistoryScreen
+import com.billease.ui.screens.bill.BillPreviewScreen
+import com.billease.ui.screens.bill.CreateBillScreen
+import com.billease.ui.screens.dashboard.DashboardScreen
+import com.billease.ui.screens.setup.ShopSetupScreen
+import com.billease.ui.state.BillEaseViewModel
+
+private sealed class BottomTab(val route: String, val label: String, val icon: ImageVector) {
+    data object Dashboard : BottomTab("dashboard", "Dashboard", Icons.Default.Home)
+    data object NewBill : BottomTab("new_bill", "New Bill", Icons.Default.AddCircle)
+    data object History : BottomTab("history", "History", Icons.Default.History)
+    data object Reports : BottomTab("reports", "Reports", Icons.Default.Assessment)
+}
+
+@Composable
+fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val shopProfile by viewModel.shopProfile.collectAsState()
+    val bills by viewModel.bills.collectAsState()
+
+    val tabs = listOf(BottomTab.Dashboard, BottomTab.NewBill, BottomTab.History, BottomTab.Reports)
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val showBottomBar = tabs.any { it.route == currentDestination?.route }
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = BottomTab.Dashboard.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(BottomTab.Dashboard.route) {
+                DashboardScreen(
+                    shopProfile = shopProfile,
+                    bills = bills,
+                    onCreateBill = { navController.navigate(BottomTab.NewBill.route) },
+                    onOpenShopSetup = { navController.navigate("shop_setup") },
+                    onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") }
+                )
+            }
+
+            composable(BottomTab.NewBill.route) {
+                CreateBillScreen(
+                    shopProfile = shopProfile,
+                    onSaveBill = { items, name, mobile, method, status ->
+                        val saved = viewModel.createBill(items, name, mobile, method, status)
+                        navController.navigate("bill_preview/${saved.billId}") {
+                            popUpTo(BottomTab.Dashboard.route)
+                        }
+                    }
+                )
+            }
+
+            composable(BottomTab.History.route) {
+                BillHistoryScreen(
+                    bills = bills,
+                    onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") }
+                )
+            }
+
+            composable(BottomTab.Reports.route) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Sales Reports", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        text = "Daily & Monthly reports screen will be integrated here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+
+            composable("shop_setup") {
+                ShopSetupScreen(
+                    currentProfile = shopProfile,
+                    onSave = { updated ->
+                        viewModel.updateShopProfile(updated)
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = "bill_preview/{billId}",
+                arguments = listOf(navArgument("billId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val billId = backStackEntry.arguments?.getString("billId").orEmpty()
+                val bill = bills.firstOrNull { it.billId == billId }
+                if (bill != null) {
+                    BillPreviewScreen(
+                        bill = bill,
+                        shopProfile = shopProfile,
+                        onBack = { navController.popBackStack() },
+                        onCancelBill = { id -> viewModel.cancelBill(id) },
+                        onTogglePaid = { id -> viewModel.togglePaymentStatus(id) },
+                        onSharePdf = { target ->
+                            InvoiceShareHelper.shareInvoicePdf(context, shopProfile, target)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
