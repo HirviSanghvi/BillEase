@@ -32,11 +32,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import java.math.BigDecimal
+import com.billease.domain.calculator.SalesSummary
 import com.billease.invoice.InvoiceShareHelper
+import com.billease.ui.model.BillStatus
+import com.billease.ui.model.PaymentMethod
+import com.billease.ui.model.PaymentStatus
 import com.billease.ui.screens.bill.BillHistoryScreen
 import com.billease.ui.screens.bill.BillPreviewScreen
 import com.billease.ui.screens.bill.CreateBillScreen
 import com.billease.ui.screens.dashboard.DashboardScreen
+import com.billease.ui.screens.reports.SalesReportsScreen
 import com.billease.ui.screens.setup.ShopSetupScreen
 import com.billease.ui.state.BillEaseViewModel
 
@@ -119,21 +125,31 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
             }
 
             composable(BottomTab.Reports.route) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Sales Reports", style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        text = "Daily & Monthly reports screen will be integrated here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+                val activeBills = bills.filter { it.status == BillStatus.ACTIVE }
+                val cancelledCount = bills.count { it.status == BillStatus.CANCELLED }
+                val cashTotal = activeBills
+                    .filter { it.paymentStatus == PaymentStatus.PAID && it.paymentMethod == PaymentMethod.CASH }
+                    .sumOf { it.grandTotalPaise }
+                val upiTotal = activeBills
+                    .filter { it.paymentStatus == PaymentStatus.PAID && it.paymentMethod == PaymentMethod.UPI }
+                    .sumOf { it.grandTotalPaise }
+                val unpaidTotal = activeBills
+                    .filter { it.paymentStatus == PaymentStatus.UNPAID }
+                    .sumOf { it.grandTotalPaise }
+
+                val summary = SalesSummary(
+                    totalCollectedSales = BigDecimal.valueOf(cashTotal + upiTotal, 2),
+                    totalUnpaidAmount = BigDecimal.valueOf(unpaidTotal, 2),
+                    cashTotal = BigDecimal.valueOf(cashTotal, 2),
+                    upiTotal = BigDecimal.valueOf(upiTotal, 2),
+                    activeBillCount = activeBills.size,
+                    cancelledBillCount = cancelledCount
+                )
+
+                SalesReportsScreen(
+                    todaySummary = summary,
+                    monthlySummary = summary
+                )
             }
 
             composable("shop_setup") {
