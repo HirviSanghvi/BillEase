@@ -101,15 +101,28 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
                     bills = bills,
                     onCreateBill = { navController.navigate(BottomTab.NewBill.route) },
                     onOpenShopSetup = { navController.navigate("shop_setup") },
-                    onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") }
+                    onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") },
+                    onOpenReports = { navController.navigate(BottomTab.Reports.route) }
                 )
             }
 
             composable(BottomTab.NewBill.route) {
                 CreateBillScreen(
                     shopProfile = shopProfile,
-                    onSaveBill = { items, name, mobile, method, status ->
-                        val saved = viewModel.createBill(items, name, mobile, method, status)
+                    savedCustomers = viewModel.getSavedCustomers(),
+                    onSaveBill = { items, name, mobile, email, address, gstin, overallDisc, method, status, paidPaise ->
+                        val saved = viewModel.createBill(
+                            items = items,
+                            customerName = name,
+                            customerMobile = mobile,
+                            customerEmail = email,
+                            customerAddress = address,
+                            customerGstin = gstin,
+                            overallDiscountPercent = overallDisc,
+                            paymentMethod = method,
+                            paymentStatus = status,
+                            paidAmountPaise = paidPaise
+                        )
                         navController.navigate("bill_preview/${saved.billId}") {
                             popUpTo(BottomTab.Dashboard.route)
                         }
@@ -175,7 +188,8 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
                         shopProfile = shopProfile,
                         onBack = { navController.popBackStack() },
                         onCancelBill = { id -> viewModel.cancelBill(id) },
-                        onTogglePaid = { id -> viewModel.togglePaymentStatus(id) },
+                        onRefundBill = { id -> viewModel.refundBill(id) },
+                        onRecordPayment = { id, paise -> viewModel.recordPayment(id, paise) },
                         onSharePdf = { target ->
                             InvoiceShareHelper.shareInvoicePdf(context, shopProfile, target)
                         }

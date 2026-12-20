@@ -1,5 +1,6 @@
 package com.billease.ui.screens.bill
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,11 +30,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +44,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.billease.ui.model.BillRecord
 import com.billease.ui.model.BillStatus
 import com.billease.ui.model.ShopProfile
 import com.billease.ui.model.formatRupees
-import com.billease.ui.theme.ErrorContainerLight
-import com.billease.ui.theme.ErrorRed
+import com.billease.ui.theme.EmeraldSecondary
+import com.billease.ui.theme.NavyPrimary
+import com.billease.ui.theme.NegativeRed
+import com.billease.ui.theme.NegativeRedContainer
+import com.billease.ui.theme.OutlineLight
+import com.billease.ui.theme.PendingOrange
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,10 +70,15 @@ fun BillPreviewScreen(
     shopProfile: ShopProfile,
     onBack: () -> Unit,
     onCancelBill: (String) -> Unit,
-    onTogglePaid: (String) -> Unit,
+    onRefundBill: (String) -> Unit,
+    onRecordPayment: (String, Long) -> Unit,
     onSharePdf: (BillRecord) -> Unit
 ) {
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showRefundDialog by remember { mutableStateOf(false) }
+    var showPaymentDialog by remember { mutableStateOf(false) }
+    var paymentInputText by remember { mutableStateOf("") }
+
     val dateText = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
         .format(Date(bill.createdAtMillis))
 
@@ -89,10 +107,73 @@ fun BillPreviewScreen(
         )
     }
 
+    if (showRefundDialog) {
+        AlertDialog(
+            onDismissRequest = { showRefundDialog = false },
+            title = { Text("Refund ${bill.invoiceNumber}?") },
+            text = { Text("This will mark the bill as REFUNDED and update net sales.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRefundDialog = false
+                        onRefundBill(bill.billId)
+                    }
+                ) {
+                    Text("Confirm Refund", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRefundDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showPaymentDialog) {
+        AlertDialog(
+            onDismissRequest = { showPaymentDialog = false },
+            title = { Text("Record Payment") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Remaining balance: ${formatRupees(bill.remainingBalancePaise)}")
+                    OutlinedTextField(
+                        value = paymentInputText,
+                        onValueChange = { paymentInputText = it },
+                        label = { Text("Amount Received (₹)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val paise = ((paymentInputText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+                        if (paise > 0L) {
+                            onRecordPayment(bill.billId, paise)
+                        }
+                        paymentInputText = ""
+                        showPaymentDialog = false
+                    }
+                ) {
+                    Text("Save Payment")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPaymentDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(bill.invoiceNumber) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                title = { Text(bill.invoiceNumber, fontWeight = FontWeight.Bold, color = NavyPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -109,15 +190,15 @@ fun BillPreviewScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (bill.status == BillStatus.CANCELLED) {
+            if (bill.status != BillStatus.ACTIVE) {
                 Surface(
-                    color = ErrorContainerLight,
-                    shape = MaterialTheme.shapes.medium,
+                    color = NegativeRedContainer,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "THIS BILL IS CANCELLED",
-                        color = ErrorRed,
+                        text = "THIS BILL IS ${bill.status.label.uppercase()}",
+                        color = NegativeRed,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -126,7 +207,8 @@ fun BillPreviewScreen(
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                border = BorderStroke(1.dp, OutlineLight),
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -134,7 +216,7 @@ fun BillPreviewScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(shopProfile.shopName, style = MaterialTheme.typography.titleLarge)
+                    Text(shopProfile.shopName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = NavyPrimary)
                     if (shopProfile.address.isNotBlank()) {
                         Text(shopProfile.address, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -208,14 +290,32 @@ fun BillPreviewScreen(
                             text = formatRupees(bill.grandTotalPaise),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = NavyPrimary
                         )
+                    }
+                    if (bill.remainingBalancePaise > 0L) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Paid", style = MaterialTheme.typography.bodyMedium)
+                            Text(formatRupees(bill.effectivePaidPaise), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Balance Due", style = MaterialTheme.typography.bodyMedium, color = PendingOrange, fontWeight = FontWeight.Bold)
+                            Text(formatRupees(bill.remainingBalancePaise), style = MaterialTheme.typography.bodyMedium, color = PendingOrange, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
 
             Button(
                 onClick = { onSharePdf(bill) },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -226,21 +326,36 @@ fun BillPreviewScreen(
             }
 
             if (bill.status == BillStatus.ACTIVE) {
-                OutlinedButton(
-                    onClick = { onTogglePaid(bill.billId) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Toggle Paid / Unpaid")
+                if (bill.remainingBalancePaise > 0L) {
+                    OutlinedButton(
+                        onClick = { showPaymentDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Payments, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Record Payment")
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = { showCancelDialog = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Cancel, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cancel Bill")
+                    OutlinedButton(
+                        onClick = { showRefundDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Refund")
+                    }
+                    OutlinedButton(
+                        onClick = { showCancelDialog = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Cancel, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cancel Bill")
+                    }
                 }
             }
         }

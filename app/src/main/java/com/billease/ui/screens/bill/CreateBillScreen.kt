@@ -1,5 +1,7 @@
 package com.billease.ui.screens.bill
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,11 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -37,26 +43,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.billease.ui.model.BillLineItem
+import com.billease.ui.model.CustomerSummary
 import com.billease.ui.model.PaymentMethod
 import com.billease.ui.model.PaymentStatus
 import com.billease.ui.model.ShopProfile
 import com.billease.ui.model.formatRupees
+import com.billease.ui.theme.EmeraldSecondary
+import com.billease.ui.theme.NavyPrimary
+import com.billease.ui.theme.OutlineLight
+import com.billease.ui.theme.PendingOrange
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateBillScreen(
     shopProfile: ShopProfile,
+    savedCustomers: List<CustomerSummary> = emptyList(),
     onSaveBill: (
         items: List<BillLineItem>,
         customerName: String,
         customerMobile: String,
+        customerEmail: String,
+        customerAddress: String,
+        customerGstin: String,
+        overallDiscountPercent: Int,
         paymentMethod: PaymentMethod,
-        paymentStatus: PaymentStatus
+        paymentStatus: PaymentStatus,
+        paidAmountPaise: Long
     ) -> Unit
 ) {
     val items = remember { mutableStateListOf<BillLineItem>() }
@@ -66,24 +84,49 @@ fun CreateBillScreen(
     var priceText by remember { mutableStateOf("") }
     var discountText by remember { mutableStateOf("0") }
     var selectedGstRate by remember { mutableStateOf(if (shopProfile.isGstEnabled) 5 else 0) }
+    var overallDiscountText by remember { mutableStateOf("0") }
 
     var customerName by remember { mutableStateOf("") }
     var customerMobile by remember { mutableStateOf("") }
+    var customerEmail by remember { mutableStateOf("") }
+    var customerAddress by remember { mutableStateOf("") }
+    var customerGstin by remember { mutableStateOf("") }
+    var showExtraCustomerFields by remember { mutableStateOf(false) }
+
     var paymentMethod by remember { mutableStateOf(PaymentMethod.CASH) }
     var paymentStatus by remember { mutableStateOf(PaymentStatus.PAID) }
+    var partialPaidText by remember { mutableStateOf("") }
 
     val gstRates = listOf(0, 5, 12, 18)
 
     val subtotalPaise = items.sumOf { it.grossPaise }
-    val discountPaise = items.sumOf { it.discountPaise }
+    val itemDiscountPaise = items.sumOf { it.discountPaise }
+    val overallDiscPct = overallDiscountText.toIntOrNull()?.coerceIn(0, 99) ?: 0
+    val overallDiscountPaise = ((subtotalPaise - itemDiscountPaise) * overallDiscPct) / 100L
+    val totalDiscountPaise = itemDiscountPaise + overallDiscountPaise
     val gstPaise = if (shopProfile.isGstEnabled) items.sumOf { it.gstPaise } else 0L
-    val grandTotalPaise = (subtotalPaise - discountPaise) + gstPaise
+    val grandTotalPaise = (subtotalPaise - totalDiscountPaise) + gstPaise
+
+    val partialPaidPaise = ((partialPaidText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+        .coerceIn(0L, grandTotalPaise)
+    val effectivePaidPaise = when (paymentStatus) {
+        PaymentStatus.PAID -> grandTotalPaise
+        PaymentStatus.UNPAID -> 0L
+        PaymentStatus.PARTIALLY_PAID -> partialPaidPaise
+    }
+    val remainingPaise = (grandTotalPaise - effectivePaidPaise).coerceAtLeast(0L)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 title = {
-                    Text(if (shopProfile.isGstEnabled) "New GST Bill" else "New Bill")
+                    Text(
+                        text = if (shopProfile.isGstEnabled) "New GST Bill" else "New Bill",
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary
+                    )
                 }
             )
         }
@@ -96,15 +139,17 @@ fun CreateBillScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
+                Spacer(modifier = Modifier.height(2.dp))
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    border = BorderStroke(1.dp, OutlineLight),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Add Item", style = MaterialTheme.typography.titleMedium)
+                        Text("Add Item", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                         OutlinedTextField(
                             value = itemName,
@@ -195,13 +240,16 @@ fun CreateBillScreen(
             if (items.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Items (${items.size})",
-                        style = MaterialTheme.typography.titleMedium
+                        text = "Bill Items (${items.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 items(items, key = { it.id }) { line ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, OutlineLight),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -238,16 +286,50 @@ fun CreateBillScreen(
                 }
             }
 
+            // Customer Details
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    border = BorderStroke(1.dp, OutlineLight),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Customer & Payment (Optional)", style = MaterialTheme.typography.titleMedium)
+                        Text("Customer Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                        if (savedCustomers.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = customerName.isBlank(),
+                                    onClick = {
+                                        customerName = ""
+                                        customerMobile = ""
+                                        customerEmail = ""
+                                        customerAddress = ""
+                                        customerGstin = ""
+                                    },
+                                    label = { Text("Walk-in") }
+                                )
+                                savedCustomers.take(5).forEach { cust ->
+                                    FilterChip(
+                                        selected = customerName == cust.name && customerMobile == cust.mobile,
+                                        onClick = {
+                                            customerName = cust.name
+                                            customerMobile = cust.mobile
+                                            customerEmail = cust.email
+                                            customerAddress = cust.address
+                                            customerGstin = cust.gstin
+                                        },
+                                        label = { Text(cust.name) }
+                                    )
+                                }
+                            }
+                        }
 
                         OutlinedTextField(
                             value = customerName,
@@ -260,17 +342,73 @@ fun CreateBillScreen(
                         OutlinedTextField(
                             value = customerMobile,
                             onValueChange = { if (it.length <= 10) customerMobile = it.filter(Char::isDigit) },
-                            label = { Text("Customer Mobile (optional)") },
+                            label = { Text("Mobile Number (optional)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        OutlinedButton(
+                            onClick = { showExtraCustomerFields = !showExtraCustomerFields },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Method:", style = MaterialTheme.typography.labelMedium)
+                            Text(if (showExtraCustomerFields) "Hide Email / Address / GSTIN" else "+ Add Email / Address / GSTIN")
+                        }
+
+                        if (showExtraCustomerFields) {
+                            OutlinedTextField(
+                                value = customerEmail,
+                                onValueChange = { customerEmail = it },
+                                label = { Text("Email (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = customerAddress,
+                                onValueChange = { customerAddress = it },
+                                label = { Text("Address (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = customerGstin,
+                                onValueChange = { customerGstin = it.uppercase().take(15) },
+                                label = { Text("Customer GSTIN (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Payment & Overall Discount
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, OutlineLight),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Payment & Discount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                        OutlinedTextField(
+                            value = overallDiscountText,
+                            onValueChange = { overallDiscountText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Overall Bill Discount %") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Text("Payment Method", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             PaymentMethod.entries.forEach { method ->
                                 FilterChip(
                                     selected = paymentMethod == method,
@@ -280,11 +418,11 @@ fun CreateBillScreen(
                             }
                         }
 
+                        Text("Payment Status", style = MaterialTheme.typography.labelMedium)
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Status:", style = MaterialTheme.typography.labelMedium)
                             PaymentStatus.entries.forEach { status ->
                                 FilterChip(
                                     selected = paymentStatus == status,
@@ -293,13 +431,32 @@ fun CreateBillScreen(
                                 )
                             }
                         }
+
+                        if (paymentStatus == PaymentStatus.PARTIALLY_PAID) {
+                            OutlinedTextField(
+                                value = partialPaidText,
+                                onValueChange = { partialPaidText = it },
+                                label = { Text("Amount Paid Now (₹)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = "Remaining Balance: ${formatRupees(remainingPaise)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PendingOrange,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
 
+            // Summary Card
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -308,11 +465,12 @@ fun CreateBillScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SummaryRow("Subtotal", formatRupees(subtotalPaise))
-                        if (discountPaise > 0) {
-                            SummaryRow("Discount", "- ${formatRupees(discountPaise)}")
+                        if (totalDiscountPaise > 0) {
+                            SummaryRow("Total Discount", "- ${formatRupees(totalDiscountPaise)}")
                         }
                         if (shopProfile.isGstEnabled) {
-                            SummaryRow("Total GST", formatRupees(gstPaise))
+                            SummaryRow("CGST", formatRupees(gstPaise / 2))
+                            SummaryRow("SGST", formatRupees(gstPaise - (gstPaise / 2)))
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Row(
@@ -328,7 +486,7 @@ fun CreateBillScreen(
                                 text = formatRupees(grandTotalPaise),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = NavyPrimary
                             )
                         }
                     }
@@ -343,17 +501,27 @@ fun CreateBillScreen(
                                 items.toList(),
                                 customerName,
                                 customerMobile,
+                                customerEmail,
+                                customerAddress,
+                                customerGstin,
+                                overallDiscPct,
                                 paymentMethod,
-                                paymentStatus
+                                paymentStatus,
+                                effectivePaidPaise
                             )
                         }
                     },
                     enabled = items.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldSecondary,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
                 ) {
-                    Text("Save & Preview Bill", style = MaterialTheme.typography.titleMedium)
+                    Text("Save & Preview Bill", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
