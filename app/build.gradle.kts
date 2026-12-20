@@ -72,5 +72,16 @@ dependencies {
     implementation("androidx.room:room-ktx:$roomVersion")
     kapt("androidx.room:room-compiler:$roomVersion")
 
+    // Firebase Auth & Cloud Firestore
+    implementation(platform("com.google.firebase:firebase-bom:32.7.2"))
+    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-firestore-ktx")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+
     testImplementation("junit:junit:4.13.2")
+}
+
+// Automatically activate Google Services once app/google-services.json is placed in app/
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
