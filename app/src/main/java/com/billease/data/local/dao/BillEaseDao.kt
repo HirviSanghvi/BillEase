@@ -52,10 +52,10 @@ interface BillEaseDao {
     suspend fun upsertCounter(counter: InvoiceCounterEntity)
 
     // --- Bills & Items ---
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBill(bill: BillEntity)
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBillItems(items: List<BillItemEntity>)
 
     @Update
