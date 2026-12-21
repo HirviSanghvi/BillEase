@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.billease.utils.ValidationUtils
 
 /**
  * 1-step GST Onboarding screen shown right after Create Account.
@@ -156,11 +157,14 @@ fun GstOnboardingScreen(
 
         Button(
             onClick = {
-                if (isGstRegistered && gstin.length != 15) {
-                    errorMessage = "Please enter a valid 15-character GSTIN (or select No)."
-                    return@Button
+                if (isGstRegistered) {
+                    val gstError = ValidationUtils.validateGstin(gstin)
+                    if (gstError != null) {
+                        errorMessage = gstError
+                        return@Button
+                    }
                 }
-                onComplete(isGstRegistered, if (isGstRegistered) gstin else "", pricingMode)
+                onComplete(isGstRegistered, if (isGstRegistered) gstin.trim().uppercase() else "", pricingMode)
             },
             modifier = Modifier
                 .fillMaxWidth()
