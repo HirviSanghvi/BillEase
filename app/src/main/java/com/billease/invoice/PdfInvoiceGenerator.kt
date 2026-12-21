@@ -1,8 +1,10 @@
 package com.billease.invoice
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.billease.ui.model.BillRecord
@@ -48,6 +50,17 @@ object PdfInvoiceGenerator {
         var y = 48f
         val left = 40f
         val right = 555f
+
+        // Draw uploaded shop logo in top-right corner if available
+        if (shop.logoUri.isNotBlank() && File(shop.logoUri).exists()) {
+            runCatching {
+                val logoBitmap = BitmapFactory.decodeFile(shop.logoUri)
+                if (logoBitmap != null) {
+                    val destRect = RectF(490f, 28f, 555f, 93f)
+                    canvas.drawBitmap(logoBitmap, null, destRect, null)
+                }
+            }
+        }
 
         canvas.drawText(shop.shopName, left, y, titlePaint)
         y += 18f
@@ -135,8 +148,13 @@ object PdfInvoiceGenerator {
         canvas.drawText("Grand Total:", 365f, y, boldPaint)
         canvas.drawText(formatRupees(bill.grandTotalPaise), 475f, y, boldPaint)
 
-        y += 40f
-        canvas.drawText("Thank you for shopping with ${shop.shopName}!", left, y, bodyPaint)
+        y += 28f
+        if (shop.upiId.isNotBlank()) {
+            canvas.drawText("Pay via UPI: ${shop.upiId}", left, y, boldPaint)
+            y += 18f
+        }
+        val footer = shop.footerNote.ifBlank { "Thank you for shopping with ${shop.shopName}!" }
+        canvas.drawText(footer, left, y, bodyPaint)
 
         document.finishPage(page)
         FileOutputStream(file).use { out ->
