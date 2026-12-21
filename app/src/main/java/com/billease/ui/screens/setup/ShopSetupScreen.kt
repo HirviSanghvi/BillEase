@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.billease.ui.components.ProfileCompletionCard
 import com.billease.ui.model.ShopProfile
 import com.billease.utils.AppLockManager
+import com.billease.utils.ValidationUtils
 import java.io.File
 import java.io.FileOutputStream
 
@@ -84,6 +85,7 @@ fun ShopSetupScreen(
     var isPinEnabled by remember { mutableStateOf(appLockManager.isPinEnabled) }
     var pinInput by remember { mutableStateOf("") }
     var pinMessage by remember { mutableStateOf<String?>(null) }
+    var gstError by remember { mutableStateOf<String?>(null) }
 
     val logoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -306,8 +308,13 @@ fun ShopSetupScreen(
             if (isGstEnabled) {
                 OutlinedTextField(
                     value = gstin,
-                    onValueChange = { gstin = it.uppercase().take(15) },
+                    onValueChange = {
+                        gstin = it.uppercase().take(15)
+                        gstError = null
+                    },
                     label = { Text("GSTIN (15 characters)") },
+                    isError = gstError != null,
+                    supportingText = gstError?.let { msg -> { Text(msg) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -335,6 +342,13 @@ fun ShopSetupScreen(
 
             Button(
                 onClick = {
+                    if (isGstEnabled) {
+                        val err = ValidationUtils.validateGstin(gstin)
+                        if (err != null) {
+                            gstError = err
+                            return@Button
+                        }
+                    }
                     onSave(
                         draftProfile.copy(
                             shopName = shopName.trim().ifEmpty { "My Shop" },
