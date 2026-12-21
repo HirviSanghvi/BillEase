@@ -21,7 +21,7 @@ import com.billease.data.local.entity.ShopEntity
         BillItemEntity::class,
         InvoiceCounterEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class BillEaseDatabase : RoomDatabase() {
@@ -38,7 +38,10 @@ abstract class BillEaseDatabase : RoomDatabase() {
                     context.applicationContext,
                     BillEaseDatabase::class.java,
                     "billease.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }
