@@ -1,5 +1,8 @@
 package com.billease.ui.screens.auth
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +46,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.billease.data.remote.AuthRepository
 import com.billease.data.remote.AuthUserSession
+import com.billease.utils.ValidationUtils
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.launch
 
 /**
@@ -59,12 +67,47 @@ fun AuthScreen(
     onContinueOffline: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Create Account
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var showForgotDialog by remember { mutableStateOf(false) }
+
+    val webClientId = remember(context) {
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId != 0) context.getString(resId) else ""
+    }
+
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+            try {
+                val account = task.getResult(ApiException::class.java)
+                val idToken = account.idToken
+                if (idToken.isNullOrBlank()) {
+                    errorMessage = "Google Sign-In did not return a token. Make sure Google Sign-In is enabled in Firebase and SHA-1 is added."
+                } else {
+                    isLoading = true
+                    errorMessage = null
+                    scope.launch {
+                        val authResult = authRepository.signInWithGoogleIdToken(idToken)
+                        isLoading = false
+                        authResult.onSuccess { (session, isNewAccount) ->
+                            onAuthSuccess(session, isNewAccount)
+                        }.onFailure { err ->
+                            errorMessage = err.message ?: "Google Sign-In failed."
+                        }
+                    }
+                }
+            } catch (e: ApiException) {
+                errorMessage = "Google Sign-In failed (code ${e.statusCode}). Ensure SHA-1 is added in Firebase Console."
+            }
+        }
+    }
 
     // Sign In fields
     var loginShopName by remember { mutableStateOf("") }
@@ -274,7 +317,8 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = signupPassword,
                             onValueChange = { signupPassword = it },
-                            label = { Text("Create Password (min 6 chars)") },
+                            label = { Text("Create Password") },
+                            placeholder = { Text("Min 8 chars, A-Z, 0-9, @#!") },
                             singleLine = true,
                             visualTransformation = if (showSignupPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
@@ -306,8 +350,8 @@ fun AuthScreen(
                                     !email.contains("@") -> {
                                         errorMessage = "Please enter a valid email address."
                                     }
-                                    signupPassword.length < 6 -> {
-                                        errorMessage = "Password must be at least 6 characters."
+                                    ValidationUtils.validatePassword(signupPassword) != null -> {
+                                        errorMessage = ValidationUtils.validatePassword(signupPassword)
                                     }
                                     else -> {
                                         isLoading = true
@@ -348,17 +392,30 @@ fun AuthScreen(
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                    // --- Google Authentication Placeholder (to be enabled later) ---
+                    // --- Google Authentication ---
                     OutlinedButton(
                         onClick = {
-                            infoMessage = "Google Sign-In will be enabled in the next update."
+                            errorMessage = null
+                            infoMessage = null
+                            if (webClientId.isBlank()) {
+                                errorMessage = "Enable Google Sign-In in Firebase Console and update app/google-services.json first."
+                                return@OutlinedButton
+                            }
+                            val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                .requestIdToken(webClientId)
+                                .requestEmail()
+                                .build()
+                            val client = GoogleSignIn.getClient(context, gso)
+                            client.signOut().addOnCompleteListener {
+                                googleSignInLauncher.launch(client.signInIntent)
+                            }
                         },
-                        enabled = false,
+                        enabled = !isLoading,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
                     ) {
-                        Text("Continue with Google (Coming Soon)")
+                        Text("Continue with Google")
                     }
                 }
             }
@@ -400,13 +457,13 @@ private fun ForgotPasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Enter your registered Gmail / email ID. We will send a password reset link.",
+                    text = "Enter your registered Email (Gmail ID) OR your Shop Name. We will send a password reset link to your inbox.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = resetEmail,
                     onValueChange = { resetEmail = it },
-                    label = { Text("Email / Gmail ID") },
+                    label = { Text("Email / Gmail ID or Shop Name") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -423,8 +480,8 @@ private fun ForgotPasswordDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (!resetEmail.contains("@")) {
-                        dialogError = "Please enter a valid email address."
+                    if (resetEmail.isBlank()) {
+                        dialogError = "Please enter your email address or shop name."
                         return@Button
                     }
                     sending = true
@@ -432,8 +489,8 @@ private fun ForgotPasswordDialog(
                     scope.launch {
                         val result = authRepository.sendPasswordResetEmail(resetEmail)
                         sending = false
-                        result.onSuccess {
-                            onResetSent(resetEmail.trim())
+                        result.onSuccess { sentToEmail ->
+                            onResetSent("$sentToEmail (also check Spam folder)")
                         }.onFailure { err ->
                             dialogError = err.message ?: "Failed to send reset link."
                         }
