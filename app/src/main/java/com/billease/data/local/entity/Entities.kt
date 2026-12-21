@@ -18,6 +18,11 @@ data class ShopEntity(
     val businessType: String,
     val isGstRegistered: Boolean = false,
     val gstin: String? = null,
+    val gstPricingMode: String = "EXCLUSIVE",
+    val upiId: String = "",
+    val logoUri: String = "",
+    val footerNote: String = "Thank you for shopping with us!",
+    val isOnboardingComplete: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val syncStatus: String = SyncStatus.PENDING
@@ -32,6 +37,9 @@ data class CustomerEntity(
     val shopId: String,
     val name: String,
     val phoneNumber: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    val gstin: String? = null,
     val messagingConsent: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
@@ -70,10 +78,14 @@ data class BillEntity(
     val customerId: String? = null,
     val customerName: String? = null,
     val customerPhone: String? = null,
+    val customerEmail: String? = null,
+    val customerAddress: String? = null,
+    val customerGstin: String? = null,
     val invoiceNumber: String,
     val invoiceDate: Long,
     val subtotal: String,
     val discountTotal: String,
+    val overallDiscountPercent: Int = 0,
     val taxableAmount: String,
     val cgstTotal: String,
     val sgstTotal: String,
@@ -81,10 +93,11 @@ data class BillEntity(
     val taxTotal: String,
     val roundOff: String,
     val grandTotal: String,
-    val paymentMethod: String, // CASH, UPI
-    val paymentStatus: String, // PAID, UNPAID
+    val paidAmount: String = "0.00",
+    val paymentMethod: String, // CASH, UPI, CARD
+    val paymentStatus: String, // PAID, UNPAID, PARTIALLY_PAID
     val invoiceType: String,   // NON_GST, CGST_SGST, IGST
-    val transactionStatus: String = TransactionStatus.ACTIVE, // ACTIVE, CANCELLED
+    val transactionStatus: String = TransactionStatus.ACTIVE, // ACTIVE, CANCELLED, REFUNDED
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val syncStatus: String = SyncStatus.PENDING
@@ -147,14 +160,17 @@ object SyncStatus {
 object TransactionStatus {
     const val ACTIVE = "ACTIVE"
     const val CANCELLED = "CANCELLED"
+    const val REFUNDED = "REFUNDED"
 }
 
 object PaymentMethod {
     const val CASH = "CASH"
     const val UPI = "UPI"
+    const val CARD = "CARD"
 }
 
 object PaymentStatus {
     const val PAID = "PAID"
     const val UNPAID = "UNPAID"
+    const val PARTIALLY_PAID = "PARTIALLY_PAID"
 }
