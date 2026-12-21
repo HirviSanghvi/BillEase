@@ -25,14 +25,36 @@ enum class BillStatus(val label: String) {
 }
 
 data class ShopProfile(
-    val shopName: String = "Sharma Kirana Store",
-    val ownerName: String = "Ramesh Sharma",
-    val mobile: String = "9876543210",
-    val address: String = "12, Main Market, MG Road",
-    val businessType: String = "Kirana / Grocery",
-    val isGstEnabled: Boolean = true,
-    val gstin: String = "27AABCS1429B1Z5"
-)
+    val shopName: String = "",
+    val ownerName: String = "",
+    val mobile: String = "",
+    val address: String = "",
+    val businessType: String = "Retail",
+    val isGstEnabled: Boolean = false,
+    val gstin: String = "",
+    val gstPricingMode: String = "EXCLUSIVE", // EXCLUSIVE or INCLUSIVE
+    val upiId: String = "",
+    val logoUri: String = "",
+    val footerNote: String = "Thank you for shopping with us!",
+    val isOnboardingComplete: Boolean = false
+) {
+    /**
+     * Computes a 0-100% profile completion score to guide shopkeepers
+     * through finishing their invoice branding.
+     */
+    val completionPercent: Int
+        get() {
+            var score = 0
+            if (shopName.isNotBlank()) score += 20
+            if (ownerName.isNotBlank()) score += 10
+            if (mobile.isNotBlank()) score += 15
+            if (address.isNotBlank()) score += 15
+            if (!isGstEnabled || gstin.length == 15) score += 15
+            if (upiId.isNotBlank()) score += 10
+            if (logoUri.isNotBlank()) score += 15
+            return score.coerceIn(0, 100)
+        }
+}
 
 data class CustomerSummary(
     val name: String,
