@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AuthScreen(
     authRepository: AuthRepository,
-    onAuthSuccess: (AuthUserSession) -> Unit,
+    onAuthSuccess: (session: AuthUserSession, isNewAccount: Boolean) -> Unit,
     onContinueOffline: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -218,7 +218,7 @@ fun AuthScreen(
                                     )
                                     isLoading = false
                                     result.onSuccess { session ->
-                                        onAuthSuccess(session)
+                                        onAuthSuccess(session, false)
                                     }.onFailure { err ->
                                         errorMessage = err.message ?: "Sign-in failed. Please try again."
                                     }
@@ -321,7 +321,7 @@ fun AuthScreen(
                                             )
                                             isLoading = false
                                             result.onSuccess { session ->
-                                                onAuthSuccess(session)
+                                                onAuthSuccess(session, true)
                                             }.onFailure { err ->
                                                 errorMessage = err.message ?: "Could not create account."
                                             }
