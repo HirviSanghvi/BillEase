@@ -16,8 +16,10 @@ import com.billease.ui.model.BillRecord
 import com.billease.ui.model.PaymentMethod as UiPaymentMethod
 import com.billease.ui.model.PaymentStatus as UiPaymentStatus
 import com.billease.ui.model.ShopProfile
+import com.billease.utils.ValidationUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -134,5 +136,23 @@ class BillEaseFlowTest {
         )
         assertTrue(msg.contains("Hirvi Kirana Store"))
         assertTrue(msg.contains(inv1))
+    }
+
+    @Test
+    fun `gstin and password validation reject invalid inputs and accept valid ones`() {
+        // Fake repeated letters must be rejected
+        assertNotNull(ValidationUtils.validateGstin("HHHHHHHHHHHHHHH"))
+        // Bad checksum must be rejected
+        assertNotNull(ValidationUtils.validateGstin("27AABCU9603R1Z0"))
+        // Valid GSTIN must pass
+        assertNull(ValidationUtils.validateGstin("27AAPFU0939F1ZV"))
+
+        // Weak passwords must be rejected
+        assertNotNull(ValidationUtils.validatePassword("short"))
+        assertNotNull(ValidationUtils.validatePassword("lowercase1@"))
+        assertNotNull(ValidationUtils.validatePassword("NoDigitsHere@"))
+        assertNotNull(ValidationUtils.validatePassword("NoSpecial123"))
+        // Strong password must pass
+        assertNull(ValidationUtils.validatePassword("BillEase@2026"))
     }
 }
