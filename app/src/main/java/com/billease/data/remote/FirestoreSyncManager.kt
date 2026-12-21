@@ -3,6 +3,8 @@ package com.billease.data.remote
 import android.content.Context
 import com.billease.data.local.entity.BillEntity
 import com.billease.data.local.entity.BillItemEntity
+import com.billease.data.local.entity.CustomerEntity
+import com.billease.data.local.entity.ProductEntity
 import com.billease.data.local.entity.ShopEntity
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
@@ -10,7 +12,7 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 
 /**
- * Syncs local Room records to Cloud Firestore under:
+ * Live two-way sync helper between local Room SQLite and Cloud Firestore:
  *   shops/{ownerUid}
  *   shops/{ownerUid}/bills/{billId}
  *   shops/{ownerUid}/bills/{billId}/items/{billItemId}
@@ -43,9 +45,78 @@ class FirestoreSyncManager(private val context: Context) {
                 "businessType" to shop.businessType,
                 "isGstRegistered" to shop.isGstRegistered,
                 "gstin" to (shop.gstin ?: ""),
+                "gstPricingMode" to shop.gstPricingMode,
+                "upiId" to shop.upiId,
+                "logoUri" to shop.logoUri,
+                "footerNote" to shop.footerNote,
+                "isOnboardingComplete" to shop.isOnboardingComplete,
                 "updatedAt" to shop.updatedAt
             )
             db.collection("shops").document(ownerUid)
+                .set(data, SetOptions.merge())
+                .await()
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun syncCustomer(ownerUid: String, customer: CustomerEntity): Boolean {
+        val db = firestore ?: return false
+        return runCatching {
+            val data = mapOf(
+                "customerId" to customer.customerId,
+                "shopId" to ownerUid,
+                "name" to customer.name,
+                "phoneNumber" to (customer.phoneNumber ?: ""),
+                "email" to (customer.email ?: ""),
+                "address" to (customer.address ?: ""),
+                "gstin" to (customer.gstin ?: ""),
+                "updatedAt" to customer.updatedAt
+            )
+            db.collection("shops").document(ownerUid)
+                .collection("customers").document(customer.customerId)
+                .set(data, SetOptions.merge())
+                .await()
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun syncProduct(ownerUid: String, product: ProductEntity): Boolean {
+        val db = firestore ?: return false
+        return runCatching {
+            val data = mapOf(
+                "productId" to product.productId,
+                "shopId" to ownerUid,
+                "name" to product.name,
+                "description" to product.description,
+                "defaultPrice" to product.defaultPrice,
+                "gstRatePercent" to product.gstRatePercent,
+                "isTaxInclusive" to product.isTaxInclusive,
+                "unit" to product.unit,
+                "updatedAt" to product.updatedAt
+            )
+            db.collection("shops").document(ownerUid)
+                .collection("products").document(product.productId)
+                .set(data, SetOptions.merge())
+                .await()
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun syncInvoiceCounter(
+        ownerUid: String,
+        financialYear: String,
+        lastSequence: Int
+    ): Boolean {
+        val db = firestore ?: return false
+        return runCatching {
+            val data = mapOf(
+                "shopId" to ownerUid,
+                "financialYear" to financialYear,
+                "lastSequence" to lastSequence,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            db.collection("shops").document(ownerUid)
+                .collection("invoice_counters").document(financialYear)
                 .set(data, SetOptions.merge())
                 .await()
             true
@@ -67,10 +138,14 @@ class FirestoreSyncManager(private val context: Context) {
                 "shopId" to ownerUid,
                 "customerName" to (bill.customerName ?: ""),
                 "customerPhone" to (bill.customerPhone ?: ""),
+                "customerEmail" to (bill.customerEmail ?: ""),
+                "customerAddress" to (bill.customerAddress ?: ""),
+                "customerGstin" to (bill.customerGstin ?: ""),
                 "invoiceNumber" to bill.invoiceNumber,
                 "invoiceDate" to bill.invoiceDate,
                 "subtotal" to bill.subtotal,
                 "discountTotal" to bill.discountTotal,
+                "overallDiscountPercent" to bill.overallDiscountPercent,
                 "taxableAmount" to bill.taxableAmount,
                 "cgstTotal" to bill.cgstTotal,
                 "sgstTotal" to bill.sgstTotal,
@@ -78,6 +153,7 @@ class FirestoreSyncManager(private val context: Context) {
                 "taxTotal" to bill.taxTotal,
                 "roundOff" to bill.roundOff,
                 "grandTotal" to bill.grandTotal,
+                "paidAmount" to bill.paidAmount,
                 "paymentMethod" to bill.paymentMethod,
                 "paymentStatus" to bill.paymentStatus,
                 "invoiceType" to bill.invoiceType,
@@ -109,5 +185,91 @@ class FirestoreSyncManager(private val context: Context) {
             }
             true
         }.getOrDefault(false)
+    }
+
+    suspend fun fetchShopProfile(ownerUid: String): ShopEntity? {
+        val db = firestore ?: return null
+        return runCatching {
+            val doc = db.collection("shops").document(ownerUid).get().await()
+            if (!doc.exists()) return@runCatching null
+            ShopEntity(
+                shopId = ownerUid,
+                ownerId = ownerUid,
+                shopName = doc.getString("shopName").orEmpty(),
+                ownerName = doc.getString("ownerName").orEmpty(),
+                phoneNumber = doc.getString("phoneNumber").orEmpty(),
+                address = doc.getString("address").orEmpty(),
+                businessType = doc.getString("businessType") ?: "Retail",
+                isGstRegistered = doc.getBoolean("isGstRegistered") ?: false,
+                gstin = doc.getString("gstin")?.ifBlank { null },
+                gstPricingMode = doc.getString("gstPricingMode") ?: "EXCLUSIVE",
+                upiId = doc.getString("upiId").orEmpty(),
+                logoUri = doc.getString("logoUri").orEmpty(),
+                footerNote = doc.getString("footerNote") ?: "Thank you for shopping with us!",
+                isOnboardingComplete = doc.getBoolean("isOnboardingComplete") ?: false,
+                createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
+                updatedAt = doc.getLong("updatedAt") ?: System.currentTimeMillis(),
+                syncStatus = "SYNCED"
+            )
+        }.getOrNull()
+    }
+
+    suspend fun fetchAllBills(ownerUid: String): List<Pair<BillEntity, List<BillItemEntity>>> {
+        val db = firestore ?: return emptyList()
+        return runCatching {
+            val snapshot = db.collection("shops").document(ownerUid)
+                .collection("bills").get().await()
+            snapshot.documents.mapNotNull { doc ->
+                val billId = doc.getString("billId") ?: return@mapNotNull null
+                val bill = BillEntity(
+                    billId = billId,
+                    shopId = ownerUid,
+                    customerName = doc.getString("customerName")?.ifBlank { null },
+                    customerPhone = doc.getString("customerPhone")?.ifBlank { null },
+                    customerEmail = doc.getString("customerEmail")?.ifBlank { null },
+                    customerAddress = doc.getString("customerAddress")?.ifBlank { null },
+                    customerGstin = doc.getString("customerGstin")?.ifBlank { null },
+                    invoiceNumber = doc.getString("invoiceNumber") ?: "",
+                    invoiceDate = doc.getLong("invoiceDate") ?: System.currentTimeMillis(),
+                    subtotal = doc.getString("subtotal") ?: "0.00",
+                    discountTotal = doc.getString("discountTotal") ?: "0.00",
+                    overallDiscountPercent = (doc.getLong("overallDiscountPercent") ?: 0L).toInt(),
+                    taxableAmount = doc.getString("taxableAmount") ?: "0.00",
+                    cgstTotal = doc.getString("cgstTotal") ?: "0.00",
+                    sgstTotal = doc.getString("sgstTotal") ?: "0.00",
+                    igstTotal = doc.getString("igstTotal") ?: "0.00",
+                    taxTotal = doc.getString("taxTotal") ?: "0.00",
+                    roundOff = doc.getString("roundOff") ?: "0.00",
+                    grandTotal = doc.getString("grandTotal") ?: "0.00",
+                    paidAmount = doc.getString("paidAmount") ?: "0.00",
+                    paymentMethod = doc.getString("paymentMethod") ?: "CASH",
+                    paymentStatus = doc.getString("paymentStatus") ?: "PAID",
+                    invoiceType = doc.getString("invoiceType") ?: "NON_GST",
+                    transactionStatus = doc.getString("transactionStatus") ?: "ACTIVE",
+                    updatedAt = doc.getLong("updatedAt") ?: System.currentTimeMillis(),
+                    syncStatus = "SYNCED"
+                )
+                val itemsSnap = doc.reference.collection("items").get().await()
+                val items = itemsSnap.documents.mapNotNull { iDoc ->
+                    val itemId = iDoc.getString("billItemId") ?: return@mapNotNull null
+                    BillItemEntity(
+                        billItemId = itemId,
+                        billId = billId,
+                        itemDescription = iDoc.getString("itemDescription") ?: "",
+                        quantity = iDoc.getString("quantity") ?: "1",
+                        unitPrice = iDoc.getString("unitPrice") ?: "0.00",
+                        discountAmount = iDoc.getString("discountAmount") ?: "0",
+                        taxableAmount = iDoc.getString("taxableAmount") ?: "0.00",
+                        gstRatePercent = iDoc.getString("gstRatePercent") ?: "0",
+                        cgstAmount = iDoc.getString("cgstAmount") ?: "0.00",
+                        sgstAmount = iDoc.getString("sgstAmount") ?: "0.00",
+                        igstAmount = iDoc.getString("igstAmount") ?: "0.00",
+                        taxAmount = iDoc.getString("taxAmount") ?: "0.00",
+                        lineTotal = iDoc.getString("lineTotal") ?: "0.00"
+                    )
+                }
+                bill to items
+            }
+        }.getOrDefault(emptyList())
     }
 }
