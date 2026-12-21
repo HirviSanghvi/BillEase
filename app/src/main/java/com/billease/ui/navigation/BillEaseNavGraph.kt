@@ -54,7 +54,10 @@ private sealed class BottomTab(val route: String, val label: String, val icon: I
 }
 
 @Composable
-fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
+fun BillEaseNavGraph(
+    viewModel: BillEaseViewModel = viewModel(),
+    onLogout: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val shopProfile by viewModel.shopProfile.collectAsState()
@@ -172,7 +175,8 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
                         viewModel.updateShopProfile(updated)
                         navController.popBackStack()
                     },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onLogout = onLogout
                 )
             }
 
@@ -181,7 +185,7 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
                 arguments = listOf(navArgument("billId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val billId = backStackEntry.arguments?.getString("billId").orEmpty()
-                val bill = bills.firstOrNull { it.billId == billId }
+                val bill = bills.firstOrNull { it.billId == billId } ?: viewModel.getBillById(billId)
                 if (bill != null) {
                     BillPreviewScreen(
                         bill = bill,
@@ -194,6 +198,19 @@ fun BillEaseNavGraph(viewModel: BillEaseViewModel = viewModel()) {
                             InvoiceShareHelper.shareInvoicePdf(context, shopProfile, target)
                         }
                     )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Loading bill preview...",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
                 }
             }
         }
