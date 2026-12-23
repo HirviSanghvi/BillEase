@@ -72,7 +72,8 @@ fun BillPreviewScreen(
     onCancelBill: (String) -> Unit,
     onRefundBill: (String) -> Unit,
     onRecordPayment: (String, Long) -> Unit,
-    onSharePdf: (BillRecord) -> Unit
+    onSharePdf: (BillRecord) -> Unit,
+    onShareWhatsAppDirect: (BillRecord) -> Unit = {}
 ) {
     var showCancelDialog by remember { mutableStateOf(false) }
     var showRefundDialog by remember { mutableStateOf(false) }
@@ -313,8 +314,21 @@ fun BillPreviewScreen(
             }
 
             Button(
-                onClick = { onSharePdf(bill) },
+                onClick = { onShareWhatsAppDirect(bill) },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Send Directly on WhatsApp")
+            }
+
+            Button(
+                onClick = { onSharePdf(bill) },
+                colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
