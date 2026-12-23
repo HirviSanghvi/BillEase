@@ -196,6 +196,9 @@ fun BillEaseNavGraph(
                         onRecordPayment = { id, paise -> viewModel.recordPayment(id, paise) },
                         onSharePdf = { target ->
                             InvoiceShareHelper.shareInvoicePdf(context, shopProfile, target)
+                        },
+                        onShareWhatsAppDirect = { target ->
+                            InvoiceShareHelper.shareInvoiceDirectlyToWhatsApp(context, shopProfile, target)
                         }
                     )
                 } else {
