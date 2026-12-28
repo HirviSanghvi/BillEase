@@ -301,38 +301,6 @@ fun CreateBillScreen(
                     ) {
                         Text("Customer Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                        if (savedCustomers.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = customerName.isBlank(),
-                                    onClick = {
-                                        customerName = ""
-                                        customerMobile = ""
-                                        customerEmail = ""
-                                        customerAddress = ""
-                                        customerGstin = ""
-                                    },
-                                    label = { Text("Walk-in") }
-                                )
-                                savedCustomers.take(5).forEach { cust ->
-                                    FilterChip(
-                                        selected = customerName == cust.name && customerMobile == cust.mobile,
-                                        onClick = {
-                                            customerName = cust.name
-                                            customerMobile = cust.mobile
-                                            customerEmail = cust.email
-                                            customerAddress = cust.address
-                                            customerGstin = cust.gstin
-                                        },
-                                        label = { Text(cust.name) }
-                                    )
-                                }
-                            }
-                        }
-
                         OutlinedTextField(
                             value = customerName,
                             onValueChange = { customerName = it },
@@ -444,15 +412,13 @@ fun CreateBillScreen(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            PaymentStatus.entries
-                                .filter { it != PaymentStatus.PARTIALLY_PAID }
-                                .forEach { status ->
-                                    FilterChip(
-                                        selected = paymentStatus == status,
-                                        onClick = { paymentStatus = status },
-                                        label = { Text(status.label) }
-                                    )
-                                }
+                            PaymentStatus.entries.forEach { status ->
+                                FilterChip(
+                                    selected = paymentStatus == status,
+                                    onClick = { paymentStatus = status },
+                                    label = { Text(status.label) }
+                                )
+                            }
                         }
 
                         if (paymentStatus == PaymentStatus.PARTIALLY_PAID) {
