@@ -33,7 +33,8 @@ object SalesCsvExporter {
             )
         }
 
-        val outFile = File(context.cacheDir, fileName)
+        val dir = File(context.cacheDir, "invoices").apply { mkdirs() }
+        val outFile = File(dir, fileName)
         outFile.writeText(sb.toString())
         return outFile
     }
