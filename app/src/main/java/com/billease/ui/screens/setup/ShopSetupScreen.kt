@@ -55,7 +55,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.billease.ui.components.ProfileCompletionCard
 import com.billease.ui.model.ShopProfile
-import com.billease.utils.AppLockManager
 import com.billease.utils.ValidationUtils
 import java.io.File
 import java.io.FileOutputStream
@@ -81,11 +80,6 @@ fun ShopSetupScreen(
     var logoUri by remember(currentProfile) { mutableStateOf(currentProfile.logoUri) }
     var signatureUri by remember(currentProfile) { mutableStateOf(currentProfile.signatureUri) }
     var businessMenuExpanded by remember { mutableStateOf(false) }
-
-    val appLockManager = remember { AppLockManager(context) }
-    var isPinEnabled by remember { mutableStateOf(appLockManager.isPinEnabled) }
-    var pinInput by remember { mutableStateOf("") }
-    var pinMessage by remember { mutableStateOf<String?>(null) }
     var gstError by remember { mutableStateOf<String?>(null) }
 
     val logoPickerLauncher = rememberLauncherForActivityResult(
@@ -447,71 +441,6 @@ fun ShopSetupScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-
-            // --- App Lock PIN (for handing phone to staff) ---
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "App Lock PIN (Staff Protection)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = if (isPinEnabled) "PIN Lock is ON" else "Protect BillEase with a 4-digit PIN",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = { if (it.length <= 4) pinInput = it.filter(Char::isDigit) },
-                        label = { Text(if (isPinEnabled) "New 4-digit PIN" else "Set 4-digit PIN") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                if (pinInput.length == 4) {
-                                    appLockManager.setPin(pinInput)
-                                    isPinEnabled = true
-                                    pinInput = ""
-                                    pinMessage = "4-digit PIN saved!"
-                                } else {
-                                    pinMessage = "Enter exactly 4 digits."
-                                }
-                            }
-                        ) {
-                            Text(if (isPinEnabled) "Update PIN" else "Enable PIN")
-                        }
-                        if (isPinEnabled) {
-                            OutlinedButton(
-                                onClick = {
-                                    appLockManager.clearPin()
-                                    isPinEnabled = false
-                                    pinInput = ""
-                                    pinMessage = "PIN lock removed."
-                                }
-                            ) {
-                                Text("Remove PIN")
-                            }
-                        }
-                    }
-                    pinMessage?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
 
             // --- Logout Button ---
             OutlinedButton(
