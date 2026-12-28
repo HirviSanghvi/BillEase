@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +110,19 @@ class MainActivity : ComponentActivity() {
                                     .height(48.dp)
                             ) {
                                 Text("Unlock")
+                            }
+                            TextButton(
+                                onClick = {
+                                    appLockManager.clearPin()
+                                    authRepository.signOut()
+                                    vm.onUserSignedOut()
+                                    isLocked = false
+                                    needsGstOnboarding = false
+                                    isSignedInOrOffline = false
+                                },
+                                modifier = Modifier.padding(top = 8.dp)
+                            ) {
+                                Text("Forgot PIN? Sign out & Reset")
                             }
                         }
                     }
