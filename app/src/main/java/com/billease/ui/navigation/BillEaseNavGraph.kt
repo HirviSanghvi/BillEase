@@ -43,6 +43,8 @@ import com.billease.ui.screens.bill.BillPreviewScreen
 import com.billease.ui.screens.bill.CreateBillScreen
 import com.billease.ui.screens.dashboard.DashboardScreen
 import com.billease.ui.screens.reports.SalesReportsScreen
+import com.billease.ui.screens.settings.MoreScreen
+import com.billease.ui.screens.settings.SettingsScreen
 import com.billease.ui.screens.setup.ShopSetupScreen
 import com.billease.ui.state.BillEaseViewModel
 
@@ -62,6 +64,7 @@ fun BillEaseNavGraph(
     val context = LocalContext.current
     val shopProfile by viewModel.shopProfile.collectAsState()
     val bills by viewModel.bills.collectAsState()
+    val backupState by viewModel.backupState.collectAsState()
 
     val tabs = listOf(BottomTab.Dashboard, BottomTab.NewBill, BottomTab.History, BottomTab.Reports)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -105,7 +108,9 @@ fun BillEaseNavGraph(
                     onCreateBill = { navController.navigate(BottomTab.NewBill.route) },
                     onOpenShopSetup = { navController.navigate("shop_setup") },
                     onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") },
-                    onOpenReports = { navController.navigate(BottomTab.Reports.route) }
+                    onOpenReports = { navController.navigate(BottomTab.Reports.route) },
+                    onOpenSettings = { navController.navigate("settings") },
+                    onOpenMore = { navController.navigate("more") }
                 )
             }
 
@@ -177,6 +182,47 @@ fun BillEaseNavGraph(
                     },
                     onBack = { navController.popBackStack() },
                     onLogout = onLogout
+                )
+            }
+
+            composable("settings") {
+                SettingsScreen(
+                    backupState = backupState,
+                    onBack = { navController.popBackStack() },
+                    onLogout = onLogout
+                )
+            }
+
+            composable("more") {
+                MoreScreen(
+                    onBack = { navController.popBackStack() },
+                    onNewBill = { navController.navigate(BottomTab.NewBill.route) },
+                    onOpenHistory = { navController.navigate(BottomTab.History.route) },
+                    onOpenReports = { navController.navigate(BottomTab.Reports.route) },
+                    onOpenShopSetup = { navController.navigate("shop_setup") },
+                    onOpenSettings = { navController.navigate("settings") },
+                    onExportCsv = {
+                        runCatching {
+                            val csvFile = com.billease.utils.SalesCsvExporter.exportToCsv(context, bills)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                csvFile
+                            )
+                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(share, "Export Sales CSV"))
+                        }.onFailure {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Unable to export CSV: ${it.message}",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 )
             }
 
