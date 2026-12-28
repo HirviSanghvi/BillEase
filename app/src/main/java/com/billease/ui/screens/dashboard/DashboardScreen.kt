@@ -1,9 +1,13 @@
 package com.billease.ui.screens.dashboard
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,17 +22,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Store
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,19 +46,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,7 +104,9 @@ fun DashboardScreen(
     onCreateBill: () -> Unit,
     onOpenShopSetup: () -> Unit,
     onOpenBillPreview: (String) -> Unit,
-    onOpenReports: () -> Unit = {}
+    onOpenReports: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenMore: () -> Unit = {}
 ) {
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val analytics = remember(bills, currentYear) {
@@ -105,6 +124,14 @@ fun DashboardScreen(
     val todayDateStr = remember {
         SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(Date())
     }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showMoreDialog by remember { mutableStateOf(false) }
+
+    val logoBitmap = remember(shopProfile.logoUri) {
+        if (shopProfile.logoUri.isNotBlank() && java.io.File(shopProfile.logoUri).exists()) {
+            runCatching { BitmapFactory.decodeFile(shopProfile.logoUri) }.getOrNull()
+        } else null
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -114,32 +141,123 @@ fun DashboardScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 ),
                 title = {
-                    Column {
-                        Text(
-                            text = shopProfile.shopName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = OnSurfaceLight
-                        )
-                        Text(
-                            text = todayDateStr,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MutedTextLight
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (logoBitmap != null) {
+                                Image(
+                                    bitmap = logoBitmap.asImageBitmap(),
+                                    contentDescription = "Shop Logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Store,
+                                    contentDescription = null,
+                                    tint = BluePrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = shopProfile.shopName.ifBlank { "BillEase" },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = OnSurfaceLight,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = todayDateStr,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MutedTextLight
+                            )
+                        }
                     }
                 },
                 actions = {
                     IconButton(onClick = onOpenShopSetup) {
                         Icon(
-                            Icons.Default.Store,
-                            contentDescription = "Shop Setup",
+                            Icons.Default.AccountCircle,
+                            contentDescription = "Profile & Shop Setup",
                             tint = BluePrimary
                         )
+                    }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "More Options",
+                                tint = OnSurfaceLight
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.width(190.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Settings",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Settings, contentDescription = null, tint = BluePrimary)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenSettings()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "More",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Store, contentDescription = null, tint = BluePrimary)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenMore()
+                                }
+                            )
+                        }
                     }
                 }
             )
         }
     ) { innerPadding ->
+        if (showMoreDialog) {
+            AlertDialog(
+                onDismissRequest = { showMoreDialog = false },
+                title = { Text("About BillEase") },
+                text = {
+                    Text("BillEase v1.0.0\nOffline-First Digital Billing & Invoice Management System.\n\nAll bills are saved locally on your phone and synced to Cloud Firestore when online.")
+                },
+                confirmButton = {
+                    TextButton(onClick = { showMoreDialog = false }) {
+                        Text("OK")
+                    }
+                }
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
