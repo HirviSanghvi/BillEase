@@ -90,6 +90,8 @@ fun CreateBillScreen(
     var customerMobile by remember { mutableStateOf("") }
     var customerEmail by remember { mutableStateOf("") }
     var customerAddress by remember { mutableStateOf("") }
+    var customerCity by remember { mutableStateOf("") }
+    var customerState by remember { mutableStateOf("") }
     var customerGstin by remember { mutableStateOf("") }
     var showExtraCustomerFields by remember { mutableStateOf(false) }
 
@@ -334,7 +336,7 @@ fun CreateBillScreen(
                         OutlinedTextField(
                             value = customerName,
                             onValueChange = { customerName = it },
-                            label = { Text("Customer Name (optional)") },
+                            label = { Text("Customer Name *") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -342,7 +344,7 @@ fun CreateBillScreen(
                         OutlinedTextField(
                             value = customerMobile,
                             onValueChange = { if (it.length <= 10) customerMobile = it.filter(Char::isDigit) },
-                            label = { Text("Mobile Number (optional)") },
+                            label = { Text("Mobile Number * (10 digits)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -366,10 +368,29 @@ fun CreateBillScreen(
                             OutlinedTextField(
                                 value = customerAddress,
                                 onValueChange = { customerAddress = it },
-                                label = { Text("Address (optional)") },
+                                label = { Text("Street / Area (optional)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = customerCity,
+                                    onValueChange = { customerCity = it },
+                                    label = { Text("City") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = customerState,
+                                    onValueChange = { customerState = it },
+                                    label = { Text("State (for IGST)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             OutlinedTextField(
                                 value = customerGstin,
                                 onValueChange = { customerGstin = it.uppercase().take(15) },
@@ -496,13 +517,16 @@ fun CreateBillScreen(
             item {
                 Button(
                     onClick = {
-                        if (items.isNotEmpty()) {
+                        if (items.isNotEmpty() && customerName.isNotBlank() && customerMobile.length == 10) {
+                            val fullAddress = listOf(customerAddress.trim(), customerCity.trim(), customerState.trim())
+                                .filter { it.isNotBlank() }
+                                .joinToString(", ")
                             onSaveBill(
                                 items.toList(),
                                 customerName,
                                 customerMobile,
                                 customerEmail,
-                                customerAddress,
+                                fullAddress,
                                 customerGstin,
                                 overallDiscPct,
                                 paymentMethod,
@@ -511,7 +535,7 @@ fun CreateBillScreen(
                             )
                         }
                     },
-                    enabled = items.isNotEmpty(),
+                    enabled = items.isNotEmpty() && customerName.isNotBlank() && customerMobile.length == 10,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = EmeraldSecondary,
                         contentColor = Color.White
