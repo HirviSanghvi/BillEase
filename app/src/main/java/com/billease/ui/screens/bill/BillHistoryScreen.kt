@@ -58,10 +58,8 @@ import java.util.Locale
 private enum class HistoryFilter(val label: String) {
     ALL("All"),
     PAID("Paid"),
-    PARTIAL("Partial"),
     UNPAID("Unpaid"),
-    CANCELLED("Cancelled"),
-    REFUNDED("Refunded")
+    CANCELLED("Cancelled")
 }
 
 private enum class DateFilter(val label: String) {
@@ -104,10 +102,8 @@ fun BillHistoryScreen(
             val matchesFilter = when (filter) {
                 HistoryFilter.ALL -> true
                 HistoryFilter.PAID -> bill.status == BillStatus.ACTIVE && bill.paymentStatus == PaymentStatus.PAID
-                HistoryFilter.PARTIAL -> bill.status == BillStatus.ACTIVE && bill.paymentStatus == PaymentStatus.PARTIALLY_PAID
                 HistoryFilter.UNPAID -> bill.status == BillStatus.ACTIVE && bill.paymentStatus == PaymentStatus.UNPAID
                 HistoryFilter.CANCELLED -> bill.status == BillStatus.CANCELLED
-                HistoryFilter.REFUNDED -> bill.status == BillStatus.REFUNDED
             }
 
             val matchesDate = when (dateFilter) {
