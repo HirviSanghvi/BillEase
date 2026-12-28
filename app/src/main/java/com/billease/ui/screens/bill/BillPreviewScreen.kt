@@ -274,8 +274,12 @@ fun BillPreviewScreen(
                         PreviewTotalRow("Discount", "- ${formatRupees(bill.totalDiscountPaise)}")
                     }
                     if (bill.isGstBill) {
-                        PreviewTotalRow("CGST", formatRupees(bill.totalGstPaise / 2))
-                        PreviewTotalRow("SGST", formatRupees(bill.totalGstPaise - (bill.totalGstPaise / 2)))
+                        if (bill.isInterState) {
+                            PreviewTotalRow("IGST", formatRupees(bill.totalGstPaise))
+                        } else {
+                            PreviewTotalRow("CGST", formatRupees(bill.totalGstPaise / 2))
+                            PreviewTotalRow("SGST", formatRupees(bill.totalGstPaise - (bill.totalGstPaise / 2)))
+                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
