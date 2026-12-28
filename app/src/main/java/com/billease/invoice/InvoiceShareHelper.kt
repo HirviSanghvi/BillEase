@@ -81,4 +81,46 @@ object InvoiceShareHelper {
         // Graceful fallback if neither WhatsApp nor WhatsApp Business is installed
         shareInvoicePdf(context, shop, bill)
     }
+
+    /**
+     * Opens WhatsApp directly with a polite payment reminder message
+     * for UNPAID or PARTIALLY_PAID bills, including remaining balance and UPI ID.
+     */
+    fun sendPaymentReminderOnWhatsApp(context: Context, shop: ShopProfile, bill: BillRecord) {
+        if (bill.customerMobile.isNotBlank()) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Customer Mobile", bill.customerMobile))
+            Toast.makeText(
+                context,
+                "Copied ${bill.customerMobile} — paste in WhatsApp",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        val pending = com.billease.ui.model.formatRupees(bill.remainingBalancePaise)
+        val upiPart = if (shop.upiId.isNotBlank()) "\nPay via UPI: ${shop.upiId}" else ""
+        val message = "Hello ${bill.customerName.ifBlank { "Customer" }}, gentle reminder from ${shop.shopName.ifBlank { "our shop" }}: " +
+            "a balance of $pending is pending for Invoice ${bill.invoiceNumber}.$upiPart\nThank you!"
+
+        val whatsappPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
+        for (pkg in whatsappPackages) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                setPackage(pkg)
+                putExtra(Intent.EXTRA_TEXT, message)
+            }
+            try {
+                context.startActivity(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Try next WhatsApp package
+            }
+        }
+
+        val fallback = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        context.startActivity(Intent.createChooser(fallback, "Send Reminder via"))
+    }
 }
