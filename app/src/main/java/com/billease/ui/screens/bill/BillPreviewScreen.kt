@@ -73,7 +73,8 @@ fun BillPreviewScreen(
     onRefundBill: (String) -> Unit,
     onRecordPayment: (String, Long) -> Unit,
     onSharePdf: (BillRecord) -> Unit,
-    onShareWhatsAppDirect: (BillRecord) -> Unit = {}
+    onShareWhatsAppDirect: (BillRecord) -> Unit = {},
+    onSendPaymentReminder: (BillRecord) -> Unit = {}
 ) {
     var showCancelDialog by remember { mutableStateOf(false) }
     var showRefundDialog by remember { mutableStateOf(false) }
@@ -341,6 +342,19 @@ fun BillPreviewScreen(
                 Icon(Icons.Default.Share, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Share PDF Invoice (WhatsApp / Apps)")
+            }
+
+            if (bill.status == BillStatus.ACTIVE && bill.paymentStatus != com.billease.ui.model.PaymentStatus.PAID && bill.remainingBalancePaise > 0L) {
+                Button(
+                    onClick = { onSendPaymentReminder(bill) },
+                    colors = ButtonDefaults.buttonColors(containerColor = PendingOrange, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text("Send Payment Reminder on WhatsApp")
+                }
             }
 
             if (bill.status == BillStatus.ACTIVE) {
