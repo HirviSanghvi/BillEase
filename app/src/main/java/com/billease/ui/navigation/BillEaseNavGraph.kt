@@ -199,6 +199,9 @@ fun BillEaseNavGraph(
                         },
                         onShareWhatsAppDirect = { target ->
                             InvoiceShareHelper.shareInvoiceDirectlyToWhatsApp(context, shopProfile, target)
+                        },
+                        onSendPaymentReminder = { target ->
+                            InvoiceShareHelper.sendPaymentReminderOnWhatsApp(context, shopProfile, target)
                         }
                     )
                 } else {
