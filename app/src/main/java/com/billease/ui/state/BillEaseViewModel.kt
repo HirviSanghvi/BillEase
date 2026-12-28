@@ -14,6 +14,7 @@ import com.billease.data.local.entity.TransactionStatus
 import com.billease.data.remote.AuthRepository
 import com.billease.data.remote.FirestoreSyncManager
 import com.billease.domain.calculator.InvoiceNumberGenerator
+import com.billease.sync.CloudBackupState
 import com.billease.ui.model.BillLineItem
 import com.billease.ui.model.BillRecord
 import com.billease.ui.model.BillStatus
@@ -48,6 +49,9 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
 
     private val _bills = MutableStateFlow<List<BillRecord>>(emptyList())
     val bills: StateFlow<List<BillRecord>> = _bills.asStateFlow()
+
+    private val _backupState = MutableStateFlow(CloudBackupState.OFFLINE_ONLY)
+    val backupState: StateFlow<CloudBackupState> = _backupState.asStateFlow()
 
     private var nextInvoiceSeq = 1
     private var lastCreatedBill: BillRecord? = null
@@ -107,6 +111,11 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
                 val records = rows.map { it.toBillRecord() }
                 _bills.value = records
                 recomputeNextInvoiceSeq(shopId, records)
+                _backupState.value = when {
+                    authRepository.currentUser == null -> CloudBackupState.OFFLINE_ONLY
+                    rows.any { it.bill.syncStatus != SyncStatus.SYNCED } -> CloudBackupState.PENDING
+                    else -> CloudBackupState.ALL_BACKED_UP
+                }
             }
         }
 
