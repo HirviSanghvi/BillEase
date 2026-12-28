@@ -92,10 +92,10 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
         shopObserverJob?.cancel()
         billsObserverJob?.cancel()
 
-        // Observe saved shop profile from Room
+        // Observe saved shop profile from Room by exact shopId
         shopObserverJob = viewModelScope.launch(Dispatchers.IO) {
-            dao.observeShop().collect { entity ->
-                if (entity != null && entity.shopId == shopId) {
+            dao.observeShopById(shopId).collect { entity ->
+                if (entity != null) {
                     _shopProfile.value = entity.toShopProfile()
                 }
             }
@@ -116,8 +116,13 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
                     syncManager.fetchShopProfile(uid)?.let { remoteShop ->
-                        dao.upsertShop(remoteShop)
-                        _shopProfile.value = remoteShop.toShopProfile()
+                        val local = dao.getShop()
+                        val merged = remoteShop.copy(
+                            logoUri = remoteShop.logoUri.ifBlank { local?.logoUri.orEmpty() },
+                            signatureUri = remoteShop.signatureUri.ifBlank { local?.signatureUri.orEmpty() }
+                        )
+                        dao.upsertShop(merged)
+                        _shopProfile.value = merged.toShopProfile()
                     }
                     val remoteBills = syncManager.fetchAllBills(uid)
                     for ((bill, items) in remoteBills) {
@@ -174,6 +179,16 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
         val seq = nextInvoiceSeq++
         val invoiceNo = InvoiceNumberGenerator.format(fy, seq)
         val isGst = _shopProfile.value.isGstEnabled
+        val cleanGstin = customerGstin.trim().uppercase()
+        val cleanAddr = customerAddress.trim()
+        val shopGstin = _shopProfile.value.gstin.trim().uppercase()
+        val shopAddr = _shopProfile.value.address.trim()
+        val customerStatePart = cleanAddr.split(",").lastOrNull()?.trim().orEmpty()
+        val isInterState = isGst && when {
+            shopGstin.length >= 2 && cleanGstin.length >= 2 -> shopGstin.take(2) != cleanGstin.take(2)
+            customerStatePart.length >= 3 && shopAddr.isNotBlank() -> !shopAddr.contains(customerStatePart, ignoreCase = true)
+            else -> false
+        }
 
         val newBill = BillRecord(
             invoiceNumber = invoiceNo,
@@ -181,14 +196,15 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
             customerName = customerName.trim(),
             customerMobile = customerMobile.trim(),
             customerEmail = customerEmail.trim(),
-            customerAddress = customerAddress.trim(),
-            customerGstin = customerGstin.trim().uppercase(),
+            customerAddress = cleanAddr,
+            customerGstin = cleanGstin,
             items = items,
             overallDiscountPercent = overallDiscountPercent.coerceIn(0, 99),
             paymentMethod = paymentMethod,
             paymentStatus = paymentStatus,
             paidAmountPaise = paidAmountPaise,
-            isGstBill = isGst
+            isGstBill = isGst,
+            isInterState = isInterState
         )
 
         // Update UI immediately
@@ -341,6 +357,7 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
         gstPricingMode = gstPricingMode,
         upiId = upiId,
         logoUri = logoUri,
+        signatureUri = signatureUri,
         footerNote = footerNote,
         isOnboardingComplete = isOnboardingComplete
     )
@@ -358,6 +375,7 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
         gstPricingMode = gstPricingMode,
         upiId = upiId,
         logoUri = logoUri,
+        signatureUri = signatureUri,
         footerNote = footerNote,
         isOnboardingComplete = isOnboardingComplete,
         updatedAt = System.currentTimeMillis()
@@ -395,7 +413,11 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
             paidAmount = paiseToRupeesString(effectivePaidPaise),
             paymentMethod = paymentMethod.name,
             paymentStatus = paymentStatus.name,
-            invoiceType = if (isGstBill) "CGST_SGST" else "NON_GST",
+            invoiceType = when {
+                !isGstBill -> "NON_GST"
+                isInterState -> "IGST"
+                else -> "CGST_SGST"
+            },
             transactionStatus = txStatus,
             updatedAt = System.currentTimeMillis()
         )
@@ -455,7 +477,8 @@ class BillEaseViewModel(application: Application) : AndroidViewModel(application
             paymentStatus = payStatus,
             paidAmountPaise = rupeesStringToPaise(bill.paidAmount),
             status = billStatus,
-            isGstBill = isGst
+            isGstBill = isGst,
+            isInterState = bill.invoiceType == "IGST"
         )
     }
 
