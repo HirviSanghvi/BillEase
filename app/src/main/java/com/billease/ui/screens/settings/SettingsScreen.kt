@@ -114,40 +114,39 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = { if (it.length <= 4) pinInput = it.filter(Char::isDigit) },
-                        label = { Text(if (isPinEnabled) "New 4-digit PIN" else "Set 4-digit PIN") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isPinEnabled) {
+                        OutlinedTextField(
+                            value = pinInput,
+                            onValueChange = { if (it.length <= 4) pinInput = it.filter(Char::isDigit) },
+                            label = { Text("Set 4-digit PIN") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Button(
                             onClick = {
                                 if (pinInput.length == 4) {
                                     appLockManager.setPin(pinInput)
                                     isPinEnabled = true
                                     pinInput = ""
-                                    pinMessage = "4-digit PIN saved!"
+                                    pinMessage = "4-digit PIN enabled!"
                                 } else {
                                     pinMessage = "Enter exactly 4 digits."
                                 }
                             }
                         ) {
-                            Text(if (isPinEnabled) "Update PIN" else "Enable PIN")
+                            Text("Enable PIN")
                         }
-                        if (isPinEnabled) {
-                            OutlinedButton(
-                                onClick = {
-                                    appLockManager.clearPin()
-                                    isPinEnabled = false
-                                    pinInput = ""
-                                    pinMessage = "PIN lock removed."
-                                }
-                            ) {
-                                Text("Remove PIN")
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                appLockManager.clearPin()
+                                isPinEnabled = false
+                                pinInput = ""
+                                pinMessage = "PIN lock removed. You can set a new PIN now."
                             }
+                        ) {
+                            Text("Remove PIN")
                         }
                     }
                     pinMessage?.let {
