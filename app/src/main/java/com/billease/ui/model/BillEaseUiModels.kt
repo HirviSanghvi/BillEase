@@ -35,6 +35,7 @@ data class ShopProfile(
     val gstPricingMode: String = "EXCLUSIVE", // EXCLUSIVE or INCLUSIVE
     val upiId: String = "",
     val logoUri: String = "",
+    val signatureUri: String = "",
     val footerNote: String = "Thank you for shopping with us!",
     val isOnboardingComplete: Boolean = false
 ) {
@@ -106,7 +107,8 @@ data class BillRecord(
     val paymentStatus: PaymentStatus,
     val paidAmountPaise: Long = 0L,
     val status: BillStatus = BillStatus.ACTIVE,
-    val isGstBill: Boolean
+    val isGstBill: Boolean,
+    val isInterState: Boolean = false
 ) {
     val subtotalPaise: Long get() = items.sumOf { it.grossPaise }
     val itemDiscountPaise: Long get() = items.sumOf { it.discountPaise }
