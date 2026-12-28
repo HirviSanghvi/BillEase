@@ -21,7 +21,7 @@ import com.billease.data.local.entity.ShopEntity
         BillItemEntity::class,
         InvoiceCounterEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class BillEaseDatabase : RoomDatabase() {
