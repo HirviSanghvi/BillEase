@@ -444,13 +444,15 @@ fun CreateBillScreen(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            PaymentStatus.entries.forEach { status ->
-                                FilterChip(
-                                    selected = paymentStatus == status,
-                                    onClick = { paymentStatus = status },
-                                    label = { Text(status.label) }
-                                )
-                            }
+                            PaymentStatus.entries
+                                .filter { it != PaymentStatus.PARTIALLY_PAID }
+                                .forEach { status ->
+                                    FilterChip(
+                                        selected = paymentStatus == status,
+                                        onClick = { paymentStatus = status },
+                                        label = { Text(status.label) }
+                                    )
+                                }
                         }
 
                         if (paymentStatus == PaymentStatus.PARTIALLY_PAID) {

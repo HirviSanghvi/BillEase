@@ -77,8 +77,7 @@ import java.util.Locale
 private enum class ReportCategory(val label: String) {
     ALL("All"),
     CUSTOMER("Customer"),
-    BILLS("Bills"),
-    GST("GST")
+    BILLS("Bills")
 }
 
 private data class DetailedReportSpec(
@@ -269,64 +268,6 @@ fun SalesReportsScreen(
             )
         }
 
-        // GST Reports (GSTR 1 & GSTR 3B only)
-        if (selectedCategory == ReportCategory.ALL || selectedCategory == ReportCategory.GST) {
-            ReportSectionCard(
-                sectionTitle = "GST Reports",
-                rows = listOf(
-                    ReportRowItem(
-                        title = "GSTR 1 Report",
-                        subtitle = "Outward sales GST summary",
-                        icon = Icons.Default.Description,
-                        onClick = {
-                            activeDetail = DetailedReportSpec(
-                                title = "GSTR 1 Report (Outward Supplies)",
-                                summaryBoxes = listOf(
-                                    "Total Sales" to formatCurrency(monthlySummary.totalCollectedSales),
-                                    "Active Bills" to monthlySummary.activeBillCount.toString(),
-                                    "Cancelled" to monthlySummary.cancelledBillCount.toString()
-                                ),
-                                columns = listOf("Supply Type", "Invoices", "Total Value"),
-                                rows = listOf(
-                                    listOf("Outward Taxable + Non-GST", monthlySummary.activeBillCount.toString(), formatCurrency(monthlySummary.totalCollectedSales)),
-                                    listOf("Cancelled (Excluded)", monthlySummary.cancelledBillCount.toString(), "₹0.00")
-                                ),
-                                grandTotalRow = listOf(
-                                    "Grand Total",
-                                    monthlySummary.activeBillCount.toString(),
-                                    formatCurrency(monthlySummary.totalCollectedSales)
-                                )
-                            )
-                        }
-                    ),
-                    ReportRowItem(
-                        title = "GSTR 3B Report",
-                        subtitle = "Summary of outward tax liability",
-                        icon = Icons.Default.Description,
-                        onClick = {
-                            activeDetail = DetailedReportSpec(
-                                title = "GSTR 3B Summary Report",
-                                summaryBoxes = listOf(
-                                    "Outward Sales" to formatCurrency(monthlySummary.totalCollectedSales),
-                                    "Cash" to formatCurrency(monthlySummary.cashTotal),
-                                    "UPI" to formatCurrency(monthlySummary.upiTotal)
-                                ),
-                                columns = listOf("Section", "Bills", "Amount"),
-                                rows = listOf(
-                                    listOf("3.1(a) Outward Supplies", monthlySummary.activeBillCount.toString(), formatCurrency(monthlySummary.totalCollectedSales)),
-                                    listOf("Pending Collection", "-", formatCurrency(monthlySummary.totalUnpaidAmount))
-                                ),
-                                grandTotalRow = listOf(
-                                    "Grand Total",
-                                    monthlySummary.activeBillCount.toString(),
-                                    formatCurrency(monthlySummary.totalCollectedSales)
-                                )
-                            )
-                        }
-                    )
-                )
-            )
-        }
     }
 }
 
@@ -453,7 +394,6 @@ private fun PaymentDistributionDonutCard(summary: SalesSummary) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Canvas(modifier = Modifier.size(110.dp)) {
-                    val strokeWidth = 22f
                     val cashSweep = (cashVal / totalPie) * 360f
                     val upiSweep = (upiVal / totalPie) * 360f
                     val unpaidSweep = (unpaidVal / totalPie) * 360f
@@ -463,21 +403,20 @@ private fun PaymentDistributionDonutCard(summary: SalesSummary) {
                             color = OutlineLight,
                             startAngle = 0f,
                             sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            useCenter = true
                         )
                     } else {
                         var start = -90f
                         if (cashSweep > 0f) {
-                            drawArc(BluePrimary, start, cashSweep, false, style = Stroke(width = strokeWidth))
+                            drawArc(BluePrimary, start, cashSweep, true)
                             start += cashSweep
                         }
                         if (upiSweep > 0f) {
-                            drawArc(VioletAccent, start, upiSweep, false, style = Stroke(width = strokeWidth))
+                            drawArc(VioletAccent, start, upiSweep, true)
                             start += upiSweep
                         }
                         if (unpaidSweep > 0f) {
-                            drawArc(PendingOrange, start, unpaidSweep, false, style = Stroke(width = strokeWidth))
+                            drawArc(PendingOrange, start, unpaidSweep, true)
                         }
                     }
                 }
