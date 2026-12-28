@@ -79,6 +79,7 @@ fun ShopSetupScreen(
     var upiId by remember(currentProfile) { mutableStateOf(currentProfile.upiId) }
     var footerNote by remember(currentProfile) { mutableStateOf(currentProfile.footerNote) }
     var logoUri by remember(currentProfile) { mutableStateOf(currentProfile.logoUri) }
+    var signatureUri by remember(currentProfile) { mutableStateOf(currentProfile.signatureUri) }
     var businessMenuExpanded by remember { mutableStateOf(false) }
 
     val appLockManager = remember { AppLockManager(context) }
@@ -103,6 +104,22 @@ fun ShopSetupScreen(
         }
     }
 
+    val signaturePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val sigFile = File(context.filesDir, "shop_signature.png")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(sigFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                signatureUri = sigFile.absolutePath
+            }
+        }
+    }
+
     val draftProfile = ShopProfile(
         shopName = shopName,
         ownerName = ownerName,
@@ -114,6 +131,7 @@ fun ShopSetupScreen(
         gstPricingMode = currentProfile.gstPricingMode,
         upiId = upiId,
         logoUri = logoUri,
+        signatureUri = signatureUri,
         footerNote = footerNote,
         isOnboardingComplete = true
     )
@@ -208,6 +226,66 @@ fun ShopSetupScreen(
                     }
                     OutlinedButton(onClick = { logoPickerLauncher.launch("image/*") }) {
                         Text(if (logoUri.isBlank()) "Upload" else "Change")
+                    }
+                }
+            }
+
+            // Digital Signature Upload (stored offline in app-private storage)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val sigBitmap = remember(signatureUri) {
+                        if (signatureUri.isNotBlank() && File(signatureUri).exists()) {
+                            runCatching { BitmapFactory.decodeFile(signatureUri) }.getOrNull()
+                        } else null
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(width = 76.dp, height = 44.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (sigBitmap != null) {
+                            Image(
+                                bitmap = sigBitmap.asImageBitmap(),
+                                contentDescription = "Digital Signature",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = "Sign",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Digital Signature",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Printed above Authorised Signatory",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (signatureUri.isNotBlank()) {
+                        TextButton(onClick = { signatureUri = "" }) {
+                            Text("Remove")
+                        }
+                    }
+                    OutlinedButton(onClick = { signaturePickerLauncher.launch("image/*") }) {
+                        Text(if (signatureUri.isBlank()) "Upload" else "Change")
                     }
                 }
             }
