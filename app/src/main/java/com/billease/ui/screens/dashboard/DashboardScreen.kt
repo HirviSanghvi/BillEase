@@ -105,6 +105,7 @@ fun DashboardScreen(
     onOpenShopSetup: () -> Unit,
     onOpenBillPreview: (String) -> Unit,
     onOpenReports: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenMore: () -> Unit = {}
 ) {
@@ -348,7 +349,7 @@ fun DashboardScreen(
                             growthPercent = null,
                             comparisonLabel = "${analytics.totalCustomers} customers",
                             modifier = Modifier.weight(1f),
-                            onClick = onOpenReports
+                            onClick = onOpenHistory
                         )
                         KpiCard(
                             title = "Pending",
@@ -358,7 +359,7 @@ fun DashboardScreen(
                             comparisonLabel = "To collect",
                             accentColor = PendingOrange,
                             modifier = Modifier.weight(1f),
-                            onClick = onOpenReports
+                            onClick = onOpenHistory
                         )
                     }
                 }
