@@ -82,10 +82,9 @@ fun BillEaseNavGraph(
                             onClick = {
                                 navController.navigate(tab.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                                        inclusive = false
                                     }
                                     launchSingleTop = true
-                                    restoreState = true
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
@@ -109,6 +108,7 @@ fun BillEaseNavGraph(
                     onOpenShopSetup = { navController.navigate("shop_setup") },
                     onOpenBillPreview = { billId -> navController.navigate("bill_preview/$billId") },
                     onOpenReports = { navController.navigate(BottomTab.Reports.route) },
+                    onOpenHistory = { navController.navigate(BottomTab.History.route) },
                     onOpenSettings = { navController.navigate("settings") },
                     onOpenMore = { navController.navigate("more") }
                 )
