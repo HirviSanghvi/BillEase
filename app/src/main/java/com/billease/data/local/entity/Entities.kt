@@ -21,6 +21,7 @@ data class ShopEntity(
     val gstPricingMode: String = "EXCLUSIVE",
     val upiId: String = "",
     val logoUri: String = "",
+    val signatureUri: String = "",
     val footerNote: String = "Thank you for shopping with us!",
     val isOnboardingComplete: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
