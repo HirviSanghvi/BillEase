@@ -24,6 +24,9 @@ interface BillEaseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertShop(shop: ShopEntity)
 
+    @Query("SELECT * FROM shops WHERE shopId = :shopId LIMIT 1")
+    fun observeShopById(shopId: String): Flow<ShopEntity?>
+
     @Query("SELECT * FROM shops LIMIT 1")
     fun observeShop(): Flow<ShopEntity?>
 
