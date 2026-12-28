@@ -31,7 +31,13 @@ object PdfInvoiceGenerator {
         val document = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
         val page = document.startPage(pageInfo)
-        val canvas = page.canvas
+
+        // Render onto a 2x high-res Bitmap so text cannot be selected, copied, or edited
+        val scale = 2
+        val bitmap = android.graphics.Bitmap.createBitmap(595 * scale, 842 * scale, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        canvas.scale(scale.toFloat(), scale.toFloat())
 
         val centerX = 297.5f
         val left = 44f
@@ -313,6 +319,8 @@ object PdfInvoiceGenerator {
             })
         }
 
+        page.canvas.drawBitmap(bitmap, null, android.graphics.RectF(0f, 0f, 595f, 842f), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+        bitmap.recycle()
         document.finishPage(page)
         FileOutputStream(file).use { out ->
             document.writeTo(out)
