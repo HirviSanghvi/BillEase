@@ -48,6 +48,7 @@ class FirestoreSyncManager(private val context: Context) {
                 "gstPricingMode" to shop.gstPricingMode,
                 "upiId" to shop.upiId,
                 "logoUri" to shop.logoUri,
+                "signatureUri" to shop.signatureUri,
                 "footerNote" to shop.footerNote,
                 "isOnboardingComplete" to shop.isOnboardingComplete,
                 "updatedAt" to shop.updatedAt
@@ -205,6 +206,7 @@ class FirestoreSyncManager(private val context: Context) {
                 gstPricingMode = doc.getString("gstPricingMode") ?: "EXCLUSIVE",
                 upiId = doc.getString("upiId").orEmpty(),
                 logoUri = doc.getString("logoUri").orEmpty(),
+                signatureUri = doc.getString("signatureUri").orEmpty(),
                 footerNote = doc.getString("footerNote") ?: "Thank you for shopping with us!",
                 isOnboardingComplete = doc.getBoolean("isOnboardingComplete") ?: false,
                 createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
